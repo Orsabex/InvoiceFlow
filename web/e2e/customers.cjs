@@ -51,7 +51,7 @@ const norm = t => t.replace(/\s+/g, ' ');
   await nav('customers'); await page.waitForFunction(() => document.body.innerText.replace(/\s+/g, ' ').includes('owes Rs 360.00'));
   ok((await card('Ali Store')).includes('owes Rs 360.00 (over limit)') && (await card('Bashir Traders')).includes('owes Rs 40.00'), 'Customers tab shows what each customer owes and flags the one over the limit');
 
-  await nav('reports'); await F('From').fill('2026-11-01'); await F('To').fill('2026-11-30'); await page.locator('select:has(option:text("Region, then customer"))').selectOption('region>customer'); await btn('Run report').click(); await page.waitForSelector('text=Report Total');
+  await nav('reports'); await F('From').fill('2026-11-01'); await F('To').fill(new Date().toLocaleDateString('en-CA')); await page.locator('select:has(option:text("Region, then customer"))').selectOption('region>customer'); await btn('Run report').click(); await page.waitForSelector('text=Report Total');
   const lahore = norm(await page.locator('tr:has-text("Total for Region: Lahore")').first().innerText()); const karachi = norm(await page.locator('tr:has-text("Total for Region: Karachi")').first().innerText());
   ok(lahore.includes('360.00') && karachi.includes('40.00') && norm(await page.locator('tr:has-text("Report Total")').first().innerText()).includes('400.00'), 'sales report by Region > Customer: Lahore 360, Karachi 40, total 400');
 
