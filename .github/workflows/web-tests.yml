@@ -1,0 +1,26 @@
+name: Web build and browser tests
+on:
+  push:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd web && npm install
+      - name: Type-check (real types) and vite build
+        run: cd web && npm run build
+  e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cd web && npm install
+      - run: cd web && npx playwright install --with-deps chromium
+      - name: Browser end-to-end suites
+        run: cd web && npm run test:e2e
