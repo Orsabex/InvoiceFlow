@@ -23,4 +23,4 @@ jobs:
       - run: cd web && npm install
       - run: cd web && npx playwright install --with-deps chromium
       - name: Browser end-to-end suites
-        run: cd web && npm run test:e2e
+        run: cd web && ESBUILD="$PWD/node_modules/.bin/esbuild" npm run test:e2e
