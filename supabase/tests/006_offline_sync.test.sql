@@ -1,6 +1,9 @@
 -- STATUS: written, NOT executed. Needs 0001-0008.
 begin;
 create extension if not exists pgtap;
+alter table memberships disable trigger trg_limit_users;
+alter table warehouses disable trigger trg_limit_warehouses;
+alter table devices disable trigger trg_limit_devices;
 select plan(7);
 insert into organizations (id,name) values ('00000000-0000-0000-0000-0000000000a1','A');
 insert into memberships values ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-00000000aaaa','owner',null),

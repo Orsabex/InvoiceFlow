@@ -1,7 +1,7 @@
 -- STATUS: written, NOT executed. Needs 0001-0011.
 begin;
 create extension if not exists pgtap;
-select plan(7);
+select plan(6);
 update plans set limits = '{"invoices_per_month":2,"users":1,"warehouses":1,"devices":1}', features = '{"batch_tracking":false}' where code = 'free';
 insert into organizations (id,name) values ('00000000-0000-0000-0000-0000000000a1','A');
 insert into memberships values ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-00000000aaaa','owner',null);
