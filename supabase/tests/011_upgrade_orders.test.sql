@@ -1,0 +1,32 @@
+-- STATUS: written, NOT executed. Needs 0001-0014.
+begin;
+create extension if not exists pgtap;
+select plan(9);
+insert into organizations (id,name) values ('00000000-0000-0000-0000-0000000000a1','A');
+insert into memberships values ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-00000000aaaa','owner',null),
+                               ('00000000-0000-0000-0000-0000000000a1','00000000-0000-0000-0000-00000000cccc','cashier',null);
+insert into platform_admins (user_id) values ('00000000-0000-0000-0000-0000000000f1');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000cccc","role":"authenticated"}', true);
+select throws_like($$select public.request_upgrade('00000000-0000-0000-0000-0000000000a1','plus','monthly')$$, '%Not allowed%', 'a cashier cannot request an upgrade');
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-00000000aaaa","role":"authenticated"}', true);
+select throws_like($$select public.request_upgrade('00000000-0000-0000-0000-0000000000a1','free','monthly')$$, '%paid plan%', 'free is not an upgrade target');
+create temp table o as select public.request_upgrade('00000000-0000-0000-0000-0000000000a1','plus','monthly') as id;
+grant all on o to authenticated;
+select is((select amount_minor from plan_orders where id = (select id from o)), 149900, 'amount is computed on the server from the plan');
+select throws_like($$select public.submit_payment_reference((select id from o),'ab')$$, '%payment reference%', 'a real reference is required');
+select public.submit_payment_reference((select id from o), 'JC-123456');
+select is((select status from plan_orders where id = (select id from o)), 'submitted', 'reference submitted');
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}', true);
+select public.admin_confirm_order((select id from o), 'matched bank statement');
+reset role;
+select is(app.plan_of('00000000-0000-0000-0000-0000000000a1'), 'plus', 'confirmed payment activates the plan');
+select ok((select current_period_end from subscriptions where org_id = '00000000-0000-0000-0000-0000000000a1') > current_date + 27, 'a monthly period was granted');
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"00000000-0000-0000-0000-0000000000f1","role":"authenticated"}', true);
+select throws_like($$select public.admin_confirm_order((select id from o), 'again')$$, '%already decided%', 'an order cannot be confirmed twice');
+reset role;
+update subscriptions set current_period_end = current_date - 10 where org_id = '00000000-0000-0000-0000-0000000000a1';
+select is(app.plan_of('00000000-0000-0000-0000-0000000000a1'), 'free', 'after the period and grace end, the account falls back to Free (nothing is deleted)');
+select * from finish();
+rollback;
