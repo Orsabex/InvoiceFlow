@@ -102,7 +102,7 @@ const rpcs = {
     doc.status = 'issued'; return { status: 'issued', doc_id: id, doc_no: doc.doc_no }; },
   record_payment: a => { const al = a.p_allocations[0]; const d = db.documents.find(x => x.id === al.doc_id); const amt = Number(al.amount);
     if (d.amount_paid + amt > d.grand_total) throw new Error('Allocation exceeds outstanding on ' + d.doc_no);
-    d.amount_paid += amt; d.status = d.amount_paid >= d.grand_total ? 'paid' : 'partially_paid'; const id = uid(); db.payments.push({ id, ...a }); return id; },
+    d.amount_paid += amt; d.status = d.amount_paid >= d.grand_total ? 'paid' : 'partially_paid'; const id = uid(); db.payments.push({ id, ...a, org_id: a.p_org, party_id: a.p_party ?? null, method: a.p_method, amount: Number(a.p_amount), direction: a.p_direction, reference: a.p_reference ?? null, paid_at: new Date().toISOString(), client_uuid: a.p_client_uuid ?? null }); return id; },
   cancel_document: a => { const d = db.documents.find(x => x.id === a.p_doc); d.status = 'cancelled'; d.cancel_reason = a.p_reason; return null; },
 };
 export const createClient = () => ({

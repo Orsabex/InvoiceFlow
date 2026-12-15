@@ -47,7 +47,7 @@ export default function App() {
   const canReports = role === null || ['owner', 'admin', 'accountant', 'viewer'].includes(role);
   if (!configured) return <div className="wrap"><h1>Setup needed</h1><p>Copy <code>.env.example</code> to <code>.env</code> and add your Supabase URL and anon key.</p></div>;
   if (!ready) return null;
-  if (!session) return <Auth />;
+  if (!session) return <Auth onAuthed={() => { void supabase.auth.getSession().then(({ data }) => setSession(data.session)); }} />;
   if (!orgChecked) return null;
   if (!orgId && isAdmin) return (<><nav style={{ display: 'flex', padding: '8px 14px', borderBottom: '1px solid var(--line)' }}><button style={{ marginLeft: 'auto' }} onClick={() => supabase.auth.signOut()}>Sign out</button></nav><AdminPanel /></>);
   if (!orgId) return (

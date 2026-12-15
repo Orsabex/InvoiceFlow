@@ -1,6 +1,6 @@
-import { createClient } from '@supabase/supabase-js';
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
-export const configured = Boolean(url && key);
-// Only the public anon key belongs in the browser. Security comes from RLS, never from hiding this key.
-export const supabase = createClient(url ?? 'http://localhost', key ?? 'missing');
+// NEON variant of lib/supabase.ts (opt-in; the Supabase version stays the default).
+// STATUS: written from Neon docs, NOT yet built or run.
+import { createClient } from '@neon/neon-js/supabase';
+const url = import.meta.env.VITE_NEON_URL as string | undefined;
+export const configured = Boolean(url);
+export const supabase = createClient(url ?? 'http://localhost');

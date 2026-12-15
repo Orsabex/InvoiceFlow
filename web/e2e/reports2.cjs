@@ -55,6 +55,18 @@ const norm = t => t.replace(/\s+/g, ' ');   // Intl uses a non-breaking space af
   const csv2 = await csvOf('Export CSV'); ok(csv2.startsWith('Customer,Current,1-30,31-60,61-90,90+,Total') && csv2.includes('Ali Store,0.00,0.00,0.00,0.00,150.00,150.00'), 'ageing CSV has numeric buckets');
   await btn('Print / PDF').click(); const sd2 = await page.evaluate(() => [...document.querySelectorAll('iframe')].pop()?.srcdoc ?? ''); ok(sd2.includes('Receivables ageing') && sd2.includes('Ali Store') && sd2.includes('Printed by: a@b.com'), 'ageing print view');
 
+  // ── customer statement ──
+  await nav('reports'); await kind('statement'); const who = n => page.locator('select:has(option:text("Ali Store"))').selectOption({ label: n });
+  await who('Ali Store'); await F('From').fill('2000-01-01'); await F('To').fill('2099-12-31'); await btn('Show statement').click(); await page.waitForSelector('tr:has-text("Closing balance")');
+  const closeRow = async () => norm(await page.locator('tr:has-text("Closing balance")').innerText());
+  const cr = await closeRow(); ok(cr.includes('200.00') && cr.includes('50.00') && cr.includes('150.00'), 'statement Ali Store: debit 200, credit 50, closing balance 150: ' + cr);
+  ok((await page.locator('tbody tr').count()) === 4, 'statement rows = opening + invoice + payment + closing');
+  ok(norm(await page.locator('tbody').innerText()).includes('Payment (cash)') || norm(await page.locator('tbody').innerText()).includes('Payment ('), 'payment line is listed');
+  const csv3 = await csvOf('Export CSV'); ok(csv3.startsWith('Date,Ref,Type,Debit,Credit,Balance') && csv3.includes('Closing balance,,200.00,50.00,150.00'), 'statement CSV has numeric closing row');
+  await btn('Print / PDF').click(); const sd3 = await page.evaluate(() => [...document.querySelectorAll('iframe')].pop()?.srcdoc ?? ''); ok(sd3.includes('Customer statement: Ali Store') && sd3.includes('Printed by: a@b.com'), 'statement print has title, customer and printed-by');
+  await who('Bashir Traders'); await btn('Show statement').click(); await page.waitForTimeout(300); const cb = await closeRow(); ok(cb.includes('100.00') && !cb.includes('50.00'), 'Bashir: closing 100 and no payments: ' + cb);
+  await F('From').fill('2000-01-01'); await F('To').fill('2000-12-31'); await btn('Show statement').click(); await page.waitForSelector('text=No activity in this period.'); ok(true, 'empty period says no activity');
+
   ok(errs.length === 0, 'no console/page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   console.log(log.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(async e => { console.log(log.join('\n')); console.log('\nCRASH:', e.message.split('\n').slice(0, 6).join('\n')); srv.close(); process.exit(2); });
