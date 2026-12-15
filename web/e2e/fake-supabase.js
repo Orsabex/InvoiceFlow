@@ -85,6 +85,10 @@ const rpcs = {
       if (!b) { b = { id: uid(), org_id: a.p_org, product_id: p.id, batch_no: a.p_batch_no, expiry_date: a.p_expiry, cost: Number(a.p_cost || 0) }; db.batches.push(b); } }
     const ex = db.stock_levels.find(r => r.product_id === p.id && r.batch_id === (b ? b.id : null));
     if (ex) ex.qty += Number(a.p_qty); else db.stock_levels.push({ org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty: Number(a.p_qty), reserved: 0 }); return null; },
+  remove_stock: a => { const p = db.products.find(x => x.id === a.p_product); if (!p) throw new Error('Product not found in this organization'); if (!(Number(a.p_qty) > 0)) throw new Error('Quantity must be positive');
+    if (!['damage', 'adjustment'].includes(a.p_reason)) throw new Error('Invalid reason'); if (p.track_batches && !a.p_batch) throw new Error('Choose the batch to remove stock from');
+    const row = db.stock_levels.find(r => r.product_id === a.p_product && r.batch_id === (a.p_batch || null)); const have = row ? row.qty : 0;
+    if (have < Number(a.p_qty)) throw new Error('Only ' + have + ' in stock; cannot remove ' + a.p_qty); row.qty -= Number(a.p_qty); return null; },
   register_device: a => { const n = db.devices.filter(d => d.org_id === a.p_org).length + 1; db.devices.push({ org_id: a.p_org, code: 'D' + n }); return 'D' + n; },
   sync_offline_document: a => {
     const ex = db.documents.find(d => d.client_uuid === a.p_client_uuid); if (ex) return { status: ex.status === 'draft' ? 'conflict' : 'duplicate', doc_id: ex.id, doc_no: ex.doc_no };

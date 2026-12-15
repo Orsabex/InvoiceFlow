@@ -5,7 +5,7 @@
 set -e
 HERE=$(cd "$(dirname "$0")" && pwd); WEB=$(dirname "$HERE")
 export E2E_DIR=${E2E_DIR:-$(mktemp -d)}
-ESBUILD=${ESBUILD:-npx --no-install esbuild}
+if [ -x "$WEB/node_modules/.bin/esbuild" ]; then ESBUILD=${ESBUILD:-$WEB/node_modules/.bin/esbuild}; else ESBUILD=${ESBUILD:-npx --no-install esbuild}; fi  # absolute path: esbuild runs from a temp dir
 SEARCH="['$WEB','$(npm root -g 2>/dev/null)']"
 mkdir -p "$E2E_DIR/node_modules/@supabase/supabase-js"
 rm -rf "$E2E_DIR/src"; cp -r "$WEB/src" "$E2E_DIR/src"
@@ -26,4 +26,4 @@ EOT
   --define:import.meta.env.VITE_SUPABASE_URL='"http://fake"' --define:import.meta.env.VITE_SUPABASE_ANON_KEY='"fake"' --log-level=error)
 node -e "const fs=require('fs');const d=process.env.E2E_DIR;fs.writeFileSync(d+'/index.html','<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>'+fs.readFileSync(d+'/src/styles.css','utf8')+'</style></head><body><div id=\"root\"></div><script src=\"bundle.js\"></script></body></html>')"
 export PLAYWRIGHT_DIR=${PLAYWRIGHT_DIR:-$(node -p "require('path').dirname(require.resolve('playwright/package.json',{paths:$SEARCH}))")}
-for s in ${SUITES:-e2e offline quota admin upgrade reports reports2 customers}; do node "$HERE/$s.cjs" || exit 1; done
+for s in ${SUITES:-e2e offline quota admin upgrade reports reports2 customers stockadjust}; do node "$HERE/$s.cjs" || exit 1; done

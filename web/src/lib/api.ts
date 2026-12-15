@@ -149,3 +149,8 @@ export async function adminListOrders(): Promise<{ id: string; orgName: string; 
 export async function adminDecideOrder(orderId: string, confirm: boolean, reason: string): Promise<void> {
   const { error } = await supabase.rpc(confirm ? 'admin_confirm_order' : 'admin_reject_order', { p_order: orderId, p_reason: reason }); fail(error);
 }
+/** Take stock out: damaged / expired write-off or count correction. Server enforces role, tenant and "never below zero". */
+export async function removeStock(a: { orgId: string; warehouseId: string; productId: string; batchId: string | null; qty: string; reason: 'damage' | 'adjustment' }): Promise<void> {
+  const { error } = await supabase.rpc('remove_stock', { p_org: a.orgId, p_warehouse: a.warehouseId, p_product: a.productId, p_batch: a.batchId, p_qty: a.qty, p_reason: a.reason });
+  fail(error);
+}
