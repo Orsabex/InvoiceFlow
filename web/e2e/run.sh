@@ -11,6 +11,10 @@ mkdir -p "$E2E_DIR/node_modules/@supabase/supabase-js"
 rm -rf "$E2E_DIR/src"; cp -r "$WEB/src" "$E2E_DIR/src"
 cp "$HERE/fake-supabase.js" "$E2E_DIR/node_modules/@supabase/supabase-js/index.js"
 echo '{"name":"@supabase/supabase-js","main":"index.js"}' > "$E2E_DIR/node_modules/@supabase/supabase-js/package.json"
+# The neon branch imports the Neon adapter instead: stub it with the same fake so the browser tests run on both variants.
+mkdir -p "$E2E_DIR/node_modules/@neon/neon-js/supabase"
+cp "$HERE/fake-supabase.js" "$E2E_DIR/node_modules/@neon/neon-js/supabase/index.js"
+echo '{"name":"neon-js-supabase-fake","main":"index.js"}' > "$E2E_DIR/node_modules/@neon/neon-js/supabase/package.json"
 for m in react react-dom; do
   ln -sfn "$(node -p "require('path').dirname(require.resolve('$m/package.json',{paths:$SEARCH}))")" "$E2E_DIR/node_modules/$m"
 done
@@ -23,7 +27,7 @@ createRoot(document.getElementById('root')!).render(<App />);
 registerServiceWorker(true);
 EOT
 (cd "$E2E_DIR" && $ESBUILD entry.tsx --bundle --outfile=bundle.js --jsx=automatic --format=iife --loader:.css=empty \
-  --define:import.meta.env.VITE_SUPABASE_URL='"http://fake"' --define:import.meta.env.VITE_SUPABASE_ANON_KEY='"fake"' --log-level=error)
+  --define:import.meta.env.VITE_SUPABASE_URL='"http://fake"' --define:import.meta.env.VITE_SUPABASE_ANON_KEY='"fake"' --define:import.meta.env.VITE_NEON_URL='"http://fake"' --log-level=error)
 node -e "const fs=require('fs');const d=process.env.E2E_DIR;fs.writeFileSync(d+'/index.html','<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>'+fs.readFileSync(d+'/src/styles.css','utf8')+'</style></head><body><div id=\"root\"></div><script src=\"bundle.js\"></script></body></html>')"
 export PLAYWRIGHT_DIR=${PLAYWRIGHT_DIR:-$(node -p "require('path').dirname(require.resolve('playwright/package.json',{paths:$SEARCH}))")}
 for s in ${SUITES:-e2e offline quota admin upgrade reports reports2 customers stockadjust}; do node "$HERE/$s.cjs" || exit 1; done
