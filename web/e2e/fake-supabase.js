@@ -6,7 +6,7 @@ const NETERR = () => ({ data: null, error: { message: 'TypeError: Failed to fetc
 const save = () => { try { localStorage.setItem('fake_db', JSON.stringify(window.__db)); } catch {} };
 const PLANS = [['free','Free',1,{invoices_per_month:30,users:1,warehouses:1,devices:2},0,0,true],['plus','Plus',2,{invoices_per_month:600,users:3,warehouses:2,devices:5},149900,1499000,true],['premium','Premium',3,{invoices_per_month:4000,users:10,warehouses:5,devices:15},399900,3999000,true],['franchise','Franchise',4,{invoices_per_month:20000,users:50,warehouses:25,devices:100},1299900,12999000,true],['ultra','Ultra',5,{},null,null,false]].map(([code,name,rank,limits,m,a,pub]) => ({ code, name, rank, limits, features: { offline: true, batch_tracking: true }, price_monthly_minor: m, price_annual_minor: a, tagline: 'tagline ' + name, is_public: pub, is_placeholder: true }));
 const db = (window.__db = JSON.parse(localStorage.getItem('fake_db') || 'null') || { plans: PLANS, plan_orders: [], devices: [], sync_conflicts: [], organizations: [], memberships: [], branches: [], warehouses: [], parties: [], products: [], batches: [],
-  documents: [], document_lines: [], stock_levels: [], payments: [], calls: [] });
+  documents: [], document_lines: [], stock_levels: [], stock_movements: [], payments: [], calls: [] });
 const norm = r => { const o = { ...r }; for (const k of NUM) if (k in o && o[k] !== null && o[k] !== undefined) o[k] = Number(o[k]); return o; };
 let session = JSON.parse(localStorage.getItem('fake_session') || 'null'); const listeners = [];
 const setSession = s => { session = s; if (s) localStorage.setItem('fake_session', JSON.stringify(s)); else localStorage.removeItem('fake_session'); listeners.forEach(f => f('X', s)); };
@@ -84,11 +84,13 @@ const rpcs = {
     if (a.p_batch_no) { b = db.batches.find(x => x.product_id === p.id && x.batch_no === a.p_batch_no);
       if (!b) { b = { id: uid(), org_id: a.p_org, product_id: p.id, batch_no: a.p_batch_no, expiry_date: a.p_expiry, cost: Number(a.p_cost || 0) }; db.batches.push(b); } }
     const ex = db.stock_levels.find(r => r.product_id === p.id && r.batch_id === (b ? b.id : null));
-    if (ex) ex.qty += Number(a.p_qty); else db.stock_levels.push({ org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty: Number(a.p_qty), reserved: 0 }); return null; },
+    if (ex) ex.qty += Number(a.p_qty); else db.stock_levels.push({ org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty: Number(a.p_qty), reserved: 0 });
+    db.stock_movements.push({ id: uid(), org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty_delta: Number(a.p_qty), reason: a.p_reason || 'opening', created_at: new Date().toISOString() }); return null; },
   remove_stock: a => { const p = db.products.find(x => x.id === a.p_product); if (!p) throw new Error('Product not found in this organization'); if (!(Number(a.p_qty) > 0)) throw new Error('Quantity must be positive');
     if (!['damage', 'adjustment'].includes(a.p_reason)) throw new Error('Invalid reason'); if (p.track_batches && !a.p_batch) throw new Error('Choose the batch to remove stock from');
     const row = db.stock_levels.find(r => r.product_id === a.p_product && r.batch_id === (a.p_batch || null)); const have = row ? row.qty : 0;
-    if (have < Number(a.p_qty)) throw new Error('Only ' + have + ' in stock; cannot remove ' + a.p_qty); row.qty -= Number(a.p_qty); return null; },
+    if (have < Number(a.p_qty)) throw new Error('Only ' + have + ' in stock; cannot remove ' + a.p_qty); row.qty -= Number(a.p_qty);
+    db.stock_movements.push({ id: uid(), org_id: a.p_org, warehouse_id: a.p_warehouse, product_id: a.p_product, batch_id: a.p_batch || null, qty_delta: -Number(a.p_qty), reason: a.p_reason, created_at: new Date().toISOString() }); return null; },
   register_device: a => { const n = db.devices.filter(d => d.org_id === a.p_org).length + 1; db.devices.push({ org_id: a.p_org, code: 'D' + n }); return 'D' + n; },
   sync_offline_document: a => {
     const ex = db.documents.find(d => d.client_uuid === a.p_client_uuid); if (ex) return { status: ex.status === 'draft' ? 'conflict' : 'duplicate', doc_id: ex.id, doc_no: ex.doc_no };
@@ -101,7 +103,7 @@ const rpcs = {
       const row = db.stock_levels.find(r => r.product_id === l.product_id && r.batch_id === (l.batch_id || null)); const b = l.batch_id ? db.batches.find(x => x.id === l.batch_id) : null;
       const reason = !row || row.qty < Number(l.qty) ? 'Insufficient stock for one or more lines' : (b && b.expiry_date && b.expiry_date < today ? 'Batch ' + b.batch_no + ' is expired and cannot be sold' : null);
       if (reason) { db.sync_conflicts.push({ doc_id: id, doc_no: doc.doc_no, reason }); return { status: 'conflict', doc_id: id, doc_no: doc.doc_no, reason }; } }
-    for (const l of a.p_doc.lines) { if (!l.product_id || !l.warehouse_id) continue; db.stock_levels.find(r => r.product_id === l.product_id && r.batch_id === (l.batch_id || null)).qty -= Number(l.qty); }
+    for (const l of a.p_doc.lines) { if (!l.product_id || !l.warehouse_id) continue; db.stock_levels.find(r => r.product_id === l.product_id && r.batch_id === (l.batch_id || null)).qty -= Number(l.qty); db.stock_movements.push({ id: uid(), org_id: a.p_org, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty_delta: -Number(l.qty), reason: 'sale', created_at: new Date().toISOString() }); }
     if (db.limit !== undefined && db.documents.filter(x => x.status === 'issued').length >= db.limit) doc.over_plan_limit = true;
     doc.status = 'issued'; return { status: 'issued', doc_id: id, doc_no: doc.doc_no }; },
   record_payment: a => { const al = a.p_allocations[0]; const d = db.documents.find(x => x.id === al.doc_id); const amt = Number(al.amount);

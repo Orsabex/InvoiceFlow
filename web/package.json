@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "test": "node --test --experimental-strip-types src/lib/calc.test.ts src/lib/render.test.ts src/lib/payments.test.ts src/lib/documents.test.ts src/lib/offline.test.ts src/lib/onboarding.test.ts src/lib/storage.test.ts src/lib/printSettings.test.ts src/lib/entitlements.test.ts src/lib/admin.test.ts src/lib/plans.test.ts src/lib/billing.test.ts src/lib/reports.test.ts src/lib/reports2.test.ts src/lib/credit.test.ts src/lib/statement.test.ts",
+    "test": "node --test --experimental-strip-types src/lib/calc.test.ts src/lib/render.test.ts src/lib/payments.test.ts src/lib/documents.test.ts src/lib/offline.test.ts src/lib/onboarding.test.ts src/lib/storage.test.ts src/lib/printSettings.test.ts src/lib/entitlements.test.ts src/lib/admin.test.ts src/lib/plans.test.ts src/lib/billing.test.ts src/lib/reports.test.ts src/lib/reports2.test.ts src/lib/credit.test.ts src/lib/statement.test.ts src/lib/movements.test.ts",
     "test:e2e": "sh e2e/run.sh"
   },
   "dependencies": {

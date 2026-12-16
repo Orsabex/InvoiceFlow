@@ -38,6 +38,16 @@ const norm = t => t.replace(/\s+/g, ' ');   // Intl uses a non-breaking space af
   await page.waitForFunction(() => /\b5\b/.test([...document.querySelectorAll('div.line')].find(d => d.innerText.includes('batch B1'))?.innerText ?? '')); ok(true, 'count correction of 2 leaves 5');
   const calls2 = await page.evaluate(() => window.__db.calls.filter(c => c.rpc === 'remove_stock').map(c => c.args.p_reason)); ok(calls2.join() === 'damage,damage,adjustment', 'reasons sent: damage, damage (refused one), adjustment');
   await btn('Remove stock').click(); await btn('Cancel').click(); ok(await page.locator('text=Qty to remove').count() === 0, 'Cancel closes the panel');
+  // ── stock movements report ──
+  await nav('reports'); await kind('movements'); await page.locator('select:has(option:text("Linzy"))').selectOption({ label: 'Linzy' });
+  await F('From').fill('2000-01-01'); await F('To').fill('2099-12-31'); await btn('Show history').click(); await page.waitForSelector('tr:has-text("Closing quantity")');
+  ok((await page.locator('tbody tr').count()) === 5, 'history rows = opening + received + damaged + count correction + closing');
+  const cq = await row('Closing quantity'); ok(cq.includes('10') && cq.includes('5'), 'closing row shows in 10, out 5, balance 5: ' + cq);
+  const dm = await row('Damaged / expired'); ok(dm.includes('B1') && dm.includes('3') && dm.includes('7'), 'damaged row shows batch B1, out 3, balance 7: ' + dm);
+  ok((await row('Count correction')).includes('5'), 'count correction row leaves balance 5');
+  const csv4 = await csvOf('Export CSV'); ok(csv4.startsWith('Date,Type,Batch,In,Out,Balance') && csv4.includes('Closing quantity,,10,5,5'), 'movements CSV has numeric closing row');
+  await btn('Print / PDF').click(); const sd4 = await page.evaluate(() => [...document.querySelectorAll('iframe')].pop()?.srcdoc ?? ''); ok(sd4.includes('Stock movements: S1 / Linzy') && sd4.includes('Printed by: a@b.com'), 'movements print has product title and printed-by');
+  await F('From').fill('2000-01-01'); await F('To').fill('2000-12-31'); await btn('Show history').click(); await page.waitForSelector('text=No stock movement in this period.'); ok(true, 'empty period says no movement');
   ok(errs.length === 0, 'no console/page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   console.log(log.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(async e => { console.log(log.join('\n')); console.log('\nCRASH:', e.message.split('\n').slice(0, 6).join('\n')); srv.close(); process.exit(2); });
