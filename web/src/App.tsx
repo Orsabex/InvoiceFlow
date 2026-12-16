@@ -6,6 +6,7 @@ import Auth from './components/Auth.tsx';
 import InvoiceEditor from './components/InvoiceEditor.tsx';
 import Products from './components/Products.tsx';
 import Stock from './components/Stock.tsx';
+import Purchase from './components/Purchase.tsx';
 import Documents from './components/Documents.tsx';
 import Payments from './components/Payments.tsx';
 import Settings from './components/Settings.tsx';
@@ -21,7 +22,7 @@ export default function App() {
   const [orgChecked, setOrgChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [role, setRole] = useState<string | null>(null);
-  const [tab, setTab] = useState<'invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'settings' | 'admin' | 'reports'>('invoice');
+  const [tab, setTab] = useState<'invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports'>('invoice');
   const [bizName, setBizName] = useState(''); const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -45,7 +46,7 @@ export default function App() {
 
   // UI gating only: cashiers/salesmen/warehouse staff do not see reports. (Server-side read restrictions are a known gap, see HANDOVER.)
   const canReports = role === null || ['owner', 'admin', 'accountant', 'viewer'].includes(role);
-  if (!configured) return <div className="wrap"><h1>Setup needed</h1><p>Copy <code>.env.example</code> to <code>.env</code> and add your Supabase URL and anon key.</p></div>;
+  if (!configured) return <div className="wrap"><h1>Setup needed</h1><p>Copy <code>.env.example</code> to <code>.env</code> and add your Supabase URL and anon key (on the <code>neon</code> branch: <code>VITE_NEON_URL</code>).</p></div>;
   if (!ready) return null;
   if (!session) return <Auth onAuthed={() => { void supabase.auth.getSession().then(({ data }) => setSession(data.session)); }} />;
   if (!orgChecked) return null;
@@ -60,7 +61,7 @@ export default function App() {
   return (
     <>
       <nav style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
-        {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', ...(canReports ? ['reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'settings' | 'admin' | 'reports')[]).map(t => (
+        {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', 'purchase', ...(canReports ? ['reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports')[]).map(t => (
           <button key={t} className={tab === t ? 'primary' : ''} onClick={() => setTab(t)} style={{ textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>{t}</button>
         ))}
         <button style={{ marginLeft: 'auto', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => supabase.auth.signOut()}>Sign out</button>
@@ -75,6 +76,7 @@ export default function App() {
       {tab === 'settings' && <Settings orgId={orgId} />}
       {tab === 'products' && <Products orgId={orgId} />}
       {tab === 'stock' && <Stock orgId={orgId} />}
+      {tab === 'purchase' && <Purchase orgId={orgId} />}
     </>
   );
 }

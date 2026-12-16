@@ -3,7 +3,7 @@ import { calcDocument, type LineInput } from './calc.ts';
 
 export interface DraftLine {
   productId: string | null; description: string; qty: string; unitPriceMinor: number;
-  discountPct: string; taxRatePct: string; warehouseId: string | null;
+  discountPct: string; taxRatePct: string; warehouseId: string | null; batchId?: string | null;
 }
 export const dec = (minor: number) => {            // integer minor -> exact decimal string
   const neg = minor < 0; const a = Math.abs(minor);
@@ -30,7 +30,7 @@ export async function saveDraft(a: { orgId: string; partyId: string | null; docT
     doc_id: id, org_id: a.orgId, line_no: i + 1, product_id: l.productId, description: l.description || 'Item',
     qty: l.qty, unit_price: dec(l.unitPriceMinor), discount_pct: l.discountPct || '0', discount_amt: dec(t.lines[i].discountMinor),
     tax_rate: l.taxRatePct || '0', tax_amt: dec(t.lines[i].taxMinor), line_total: dec(t.lines[i].totalMinor),
-    warehouse_id: l.warehouseId,
+    warehouse_id: l.warehouseId, batch_id: l.batchId ?? null,
   }));
   const { error: e2 } = await supabase.from('document_lines').insert(rows);
   if (e2) { await supabase.from('documents').delete().eq('id', id); throw new Error(e2.message); } // best-effort cleanup of orphan draft
@@ -153,4 +153,9 @@ export async function adminDecideOrder(orderId: string, confirm: boolean, reason
 export async function removeStock(a: { orgId: string; warehouseId: string; productId: string; batchId: string | null; qty: string; reason: 'damage' | 'adjustment' }): Promise<void> {
   const { error } = await supabase.rpc('remove_stock', { p_org: a.orgId, p_warehouse: a.warehouseId, p_product: a.productId, p_batch: a.batchId, p_qty: a.qty, p_reason: a.reason });
   fail(error);
+}
+/** Find or create a batch (purchase receiving). Returns the batch id. Server enforces role, tenant and the expiry rules. */
+export async function ensureBatch(a: { orgId: string; productId: string; batchNo: string; expiry: string; cost: string; mrp: string }): Promise<string> {
+  const { data, error } = await supabase.rpc('ensure_batch', { p_org: a.orgId, p_product: a.productId, p_batch_no: a.batchNo, p_expiry: a.expiry || null, p_cost: a.cost || '0', p_mrp: a.mrp || null });
+  fail(error); return data as string;
 }

@@ -78,7 +78,11 @@ const rpcs = {
   issue_document: a => { const d = db.documents.find(x => x.id === a.p_doc); if (d.status !== 'draft') throw new Error('Only draft documents can be issued');
     if ((db.organizations.find(o => o.id === d.org_id) || {}).status === 'suspended') throw new Error('Account suspended. You can still view, print and export your data. Contact support to reactivate.');
     if (db.limit !== undefined && db.documents.filter(x => x.status === 'issued').length >= db.limit) throw new Error('Plan limit reached: ' + db.limit + ' invoices per month. Upgrade your plan to keep issuing.');
-    d.doc_no = 'INV-' + String(db.documents.filter(x => x.doc_no).length + 1).padStart(5, '0'); d.status = 'issued'; d.issue_date = '2026-11-25'; return d.doc_no; },
+    d.doc_no = (d.doc_type === 'purchase_invoice' ? 'PI-' : 'INV-') + String(db.documents.filter(x => x.doc_no).length + 1).padStart(5, '0'); d.status = 'issued'; d.issue_date = '2026-11-25';
+    if (d.doc_type === 'purchase_invoice') for (const l of db.document_lines.filter(x => x.doc_id === d.id)) { if (!l.product_id) continue;
+      const ex = db.stock_levels.find(r => r.product_id === l.product_id && r.batch_id === (l.batch_id || null)); if (ex) ex.qty += Number(l.qty); else db.stock_levels.push({ org_id: d.org_id, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty: Number(l.qty), reserved: 0 });
+      db.stock_movements.push({ id: uid(), org_id: d.org_id, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty_delta: Number(l.qty), reason: 'purchase', created_at: new Date().toISOString() }); }
+    return d.doc_no; },
   receive_stock: a => { const p = db.products.find(x => x.id === a.p_product); if (p.track_batches && !a.p_batch_no) throw new Error('Batch number is required for batch-tracked product');
     const wh = db.warehouses.find(w => w.org_id === a.p_org); let b = null;
     if (a.p_batch_no) { b = db.batches.find(x => x.product_id === p.id && x.batch_no === a.p_batch_no);
@@ -86,6 +90,10 @@ const rpcs = {
     const ex = db.stock_levels.find(r => r.product_id === p.id && r.batch_id === (b ? b.id : null));
     if (ex) ex.qty += Number(a.p_qty); else db.stock_levels.push({ org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty: Number(a.p_qty), reserved: 0 });
     db.stock_movements.push({ id: uid(), org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty_delta: Number(a.p_qty), reason: a.p_reason || 'opening', created_at: new Date().toISOString() }); return null; },
+  ensure_batch: a => { const p = db.products.find(x => x.id === a.p_product && x.org_id === a.p_org); if (!p) throw new Error('Product not found in this organization'); if (!p.track_batches) throw new Error('This product does not track batches');
+    const bn = (a.p_batch_no || '').trim(); if (!bn) throw new Error('Batch number is required for batch-tracked product'); if (p.track_expiry && !a.p_expiry) throw new Error('Expiry date is required for this product');
+    let b = db.batches.find(x => x.product_id === p.id && x.batch_no === bn); if (b) { if ((b.expiry_date || null) !== (a.p_expiry || null)) throw new Error('Batch ' + bn + ' already exists with a different expiry date'); return b.id; }
+    b = { id: uid(), org_id: a.p_org, product_id: p.id, batch_no: bn, expiry_date: a.p_expiry || null, cost: Number(a.p_cost || 0) }; db.batches.push(b); return b.id; },
   remove_stock: a => { const p = db.products.find(x => x.id === a.p_product); if (!p) throw new Error('Product not found in this organization'); if (!(Number(a.p_qty) > 0)) throw new Error('Quantity must be positive');
     if (!['damage', 'adjustment'].includes(a.p_reason)) throw new Error('Invalid reason'); if (p.track_batches && !a.p_batch) throw new Error('Choose the batch to remove stock from');
     const row = db.stock_levels.find(r => r.product_id === a.p_product && r.batch_id === (a.p_batch || null)); const have = row ? row.qty : 0;
