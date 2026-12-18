@@ -21,7 +21,7 @@ Last filled: 18 Dec 2026, Response 56 (auto handover: the chat's context window 
 | Hardening: per-role read policies, MFA, rate limit, backups, production auth settings | 10 | 0 | |
 | Hosting, onboarding, pilot with real distributors, commercial validation | 15 | 0 | |
 **Total: 48% (rough estimate, not a measurement).**
-Last response number used: 56. The next chat's first reply is Response 57.
+Last response number used: 57 (Response 57 = Capacitor APK setup). The next chat's first reply is Response 58.
 
 ## Where things are
 - GitHub: private repo Orsabex/InvoiceFlow; working branch `neon` (latest pushed commit: 7171da4, "Fix pgTAP 015"; both CI workflows green on it); `main` = Supabase-only baseline. Termux repo: ~/invoiceflow (owner's phone).
@@ -32,6 +32,7 @@ Last response number used: 56. The next chat's first reply is Response 57.
 - Docs in the repo: NEON.md (Neon setup + gotchas), PROJECT_REFERENCE.md, FINAL_HANDOVER.md, HANDOVER.md, PLANS.md, RESEARCH.md, STRATEGY.md. Older full package (15 Dec 2026): PROJECT_HANDOVER.zip + COMPLETE_PROJECT.zip (superseded by the repo).
 
 ## Known issues / pending (refresh at handover)
+- OWNER WANTS A REAL ANDROID APP, not a browser web app (said so on 18 Dec 2026; the docs always said PWA, Session 1 chat is not visible). Response 57 added the Capacitor route: web/capacitor.config.json (appId com.orsabex.invoiceflow, can still be changed before any store release) and workflow .github/workflows/android-apk.yml (builds app-debug.apk in GitHub Actions; run `gh workflow run "Android APK" --ref neon`; download with `gh run download`). NOT VERIFIED yet. If sign-in fails inside the APK, add `https://localhost` under Neon Auth > Domains. A full native rewrite (Kotlin/React Native) was NOT chosen: the owner has not asked for it; it would discard the verified code.
 - Neon: first real bug fixed by migration 0020 (API role must not touch schema auth; a GRANT on schema auth does nothing from the SQL editor); invoice issue, purchase, stock, payment, statement, offline sync, RLS negative tests still to be seen on Neon.
 - On Neon the Invoice screen showed no product picker: the picker only renders when the product cache is non-empty, and `refreshCache` (web/src/lib/offline.ts) used to swallow query errors silently. Fix (Response 56, zip cache_error_visible.zip, may not be applied in Termux yet): the editor now shows "Could not load your products: <message>". Next step: read that message on Neon; suspect the nested select `stock_levels ... batches(batch_no,expiry_date)` or another of the 5 queries in refreshCache.
 - Neon: migration 0020 was run in the Neon SQL editor (9 statements, no error seen); the final check tab (audit_is_definer, has_app_uid = true) and the invoice issue after it were NOT yet seen.

@@ -1,0 +1,6 @@
+{
+  "appId": "com.orsabex.invoiceflow",
+  "appName": "InvoiceFlow",
+  "webDir": "dist",
+  "server": { "androidScheme": "https" }
+}
