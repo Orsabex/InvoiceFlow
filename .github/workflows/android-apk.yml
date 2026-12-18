@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/android-apk.yml'
       - 'web/capacitor.config.json'
+      - 'web/src/**'
 jobs:
   apk:
     runs-on: ubuntu-latest
