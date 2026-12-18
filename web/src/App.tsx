@@ -1,3 +1,4 @@
+import './lib/native.ts';
 import { useEffect, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
 import { supabase, configured } from './lib/supabase.ts';
@@ -60,7 +61,7 @@ export default function App() {
   );
   return (
     <>
-      <nav style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 0, background: 'var(--bg)', zIndex: 1 }}>
+      <nav style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 'var(--safe-top)', background: 'var(--bg)', zIndex: 1 }}>
         {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', 'purchase', ...(canReports ? ['reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports')[]).map(t => (
           <button key={t} className={tab === t ? 'primary' : ''} onClick={() => setTab(t)} style={{ textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>{t}</button>
         ))}
