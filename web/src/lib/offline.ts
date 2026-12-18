@@ -24,6 +24,9 @@ const minor = (n: unknown) => Math.round(Number(n) * 100);
 
 /** Pulls fresh catalogue/stock while online. Keeps working from the old cache if the network is down.
  *  While unsynced offline invoices exist, local stock is NOT overwritten (the server has not deducted them yet). */
+/** Why the last refresh could not read the server (empty when it worked). The editor shows it instead of failing silently. */
+export const cacheStatus = { error: '' };
+
 export async function refreshCache(orgId: string): Promise<OfflineCache | null> {
   const old = loadCache(orgId);
   try {
@@ -38,6 +41,7 @@ export async function refreshCache(orgId: string): Promise<OfflineCache | null> 
       supabase.from('documents').select('party_id,doc_type,status,grand_total,amount_paid').eq('org_id', orgId).in('status', ['issued', 'sent', 'partially_paid', 'overdue']).limit(5000),
     ]);
     const firstErr = [p, c, s, w, o].find(r => r.error)?.error;
+    cacheStatus.error = firstErr ? firstErr.message : '';
     if (firstErr) return old;
     const whId = (w.data as { id: string }[] | null)?.[0]?.id ?? null;
     const stock: StockRow[] = ((s.data as unknown as { product_id: string; batch_id: string | null; qty: number; reserved?: number; warehouse_id?: string; batches: { batch_no: string; expiry_date: string | null } | null }[]) ?? [])
@@ -62,7 +66,7 @@ export async function refreshCache(orgId: string): Promise<OfflineCache | null> 
       defaultPaper: (o.data as { settings?: { default_paper?: string } } | null)?.settings?.default_paper ?? null,
     };
     saveCache(orgId, next); return next;
-  } catch { return old; }
+  } catch (e) { cacheStatus.error = e instanceof Error ? e.message : 'unknown error'; return old; }
 }
 
 /** Replays queued offline invoices. Safe to call any time; idempotent on the server via client_uuid. */

@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase.ts';
 import { isNetworkError } from '../lib/outbox.ts';
 import { nextDocNo } from '../lib/numbering.ts';
 import { buildOfflineDocument, deductStock, type EditorLine, type OfflineDoc } from '../lib/offlineInvoice.ts';
-import { loadCache, saveCache, refreshCache, outbox, store, offlineDocToRender, type OfflineCache } from '../lib/offline.ts';
+import { loadCache, saveCache, refreshCache, cacheStatus, outbox, store, offlineDocToRender, type OfflineCache } from '../lib/offline.ts';
 import { renderDocumentHtml, printHtml, previewHtml, type Paper } from '../lib/render.ts';
 import { effectivePaper, setDevicePaper } from '../lib/printSettings.ts';
 import PaperPicker from './PaperPicker.tsx';
@@ -31,6 +31,7 @@ export default function InvoiceEditor({ orgId }: { orgId: string }) {
   const [paper, setPaper] = useState(() => effectivePaper(store, orgId, loadCache(orgId)?.defaultPaper));
   const [ent, setEnt] = useState<Entitlements | null>(() => loadCache(orgId)?.ent ?? null);
   const [needConfirm, setNeedConfirm] = useState(false);
+  const [loadErr, setLoadErr] = useState('');
   const [lastOffline, setLastOffline] = useState<{ doc: OfflineDoc; cache: OfflineCache } | null>(null);
 
   const applyCache = (c: OfflineCache) => {
@@ -40,7 +41,7 @@ export default function InvoiceEditor({ orgId }: { orgId: string }) {
   useEffect(() => {
     (async () => {
       const c0 = loadCache(orgId); if (c0) applyCache(c0);      // works offline from the last cache
-      const c = await refreshCache(orgId); if (c) applyCache(c);  // refreshes when online
+      const c = await refreshCache(orgId); setLoadErr(cacheStatus.error); if (c) applyCache(c);  // refreshes when online
     })();
   }, [orgId]);
 
@@ -124,6 +125,7 @@ export default function InvoiceEditor({ orgId }: { orgId: string }) {
   return (
     <div className="wrap">
       <h1>New sales invoice</h1>
+      {loadErr && products.length === 0 && !/fetch|network/i.test(loadErr) && <p className="err">Could not load your products: {loadErr}</p>}
       {(() => { const q = quotaStatus(ent, outbox.pendingCount()); return q.level === 'near' || q.level === 'over' ? (
         <div className="line" style={{ borderColor: q.level === 'over' ? 'var(--bad)' : 'var(--line)' }}>
           <b>{q.level === 'over' ? 'Plan limit reached' : 'Close to your plan limit'}</b> ({q.used} of {q.limit} invoices this month)
