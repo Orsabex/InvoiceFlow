@@ -20,8 +20,8 @@ Last filled: 18 Dec 2026, Response 56 (auto handover: the chat's context window 
 | Real phones (PWA install) and printers | 10 | 0 | |
 | Hardening: per-role read policies, MFA, rate limit, backups, production auth settings | 10 | 0 | |
 | Hosting, onboarding, pilot with real distributors, commercial validation | 15 | 0 | |
-**Total: 48% (rough estimate, not a measurement).**
-Last response number used: 57 (Response 57 = Capacitor APK setup). The next chat's first reply is Response 58.
+**Total: 52% (rough estimate, not a measurement).**
+Last response number used: 65 (Response 65 = UI polish + app icon). The next chat's first reply is Response 66.
 
 ## Where things are
 - GitHub: private repo Orsabex/InvoiceFlow; working branch `neon` (latest pushed commit: 7171da4, "Fix pgTAP 015"; both CI workflows green on it); `main` = Supabase-only baseline. Termux repo: ~/invoiceflow (owner's phone).

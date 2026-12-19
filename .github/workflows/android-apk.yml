@@ -9,6 +9,7 @@ on:
       - '.github/workflows/android-apk.yml'
       - 'web/capacitor.config.json'
       - 'web/src/**'
+      - 'web/assets/**'
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -35,6 +36,12 @@ jobs:
           npx cap --version
           npx cap add android
           npx cap sync android
+      - name: App icon and splash screen (skipped quietly if it fails)
+        working-directory: web
+        continue-on-error: true
+        run: |
+          npm install --no-save @capacitor/assets
+          npx capacitor-assets generate --android
       - name: Build the debug APK
         working-directory: web/android
         run: ./gradlew assembleDebug --no-daemon

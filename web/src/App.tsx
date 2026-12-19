@@ -53,17 +53,18 @@ export default function App() {
   if (!orgChecked) return null;
   if (!orgId && isAdmin) return (<><nav style={{ display: 'flex', padding: '8px 14px', borderBottom: '1px solid var(--line)' }}><button style={{ marginLeft: 'auto' }} onClick={() => supabase.auth.signOut()}>Sign out</button></nav><AdminPanel /></>);
   if (!orgId) return (
-    <div className="wrap"><h1>Set up your business</h1>
-      <div className="line"><label>Business name</label><input value={bizName} onChange={e => setBizName(e.target.value)} />
-        <button className="primary" style={{ marginTop: 10 }} onClick={async () => {
+    <div className="auth"><div className="auth-brand">InvoiceFlow</div><p className="tag">One last step: name your business.</p>
+      <div className="auth-card"><h2>Set up your business</h2><label>Business name</label><input value={bizName} onChange={e => setBizName(e.target.value)} />
+        <button className="primary block" onClick={async () => {
           try { setOrgId(await createOrganization(bizName, ['general'])); } catch (e) { setErr((e as Error).message); }
-        }}>Create</button>{err && <p className="err">{err}</p>}</div></div>
+        }}>Create</button>{err && <p className="err">{err}</p>}
+        <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button></div></div>
   );
   return (
     <>
-      <nav style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 'var(--safe-top)', background: 'var(--bg)', zIndex: 1 }}>
+      <nav className="tabs" style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 'var(--safe-top)', background: 'var(--bg)', zIndex: 1 }}>
         {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', 'purchase', ...(canReports ? ['reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports')[]).map(t => (
-          <button key={t} className={tab === t ? 'primary' : ''} onClick={() => setTab(t)} style={{ textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>{t}</button>
+          <button key={t} className={tab === t ? 'primary' : ''} onClick={e => { setTab(t); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }} style={{ textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>{t}</button>
         ))}
         <button style={{ marginLeft: 'auto', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => supabase.auth.signOut()}>Sign out</button>
       </nav>
