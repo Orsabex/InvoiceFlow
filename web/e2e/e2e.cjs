@@ -61,7 +61,7 @@ const ok = (c, m) => { if (c) { pass++; log.push('PASS ' + m); } else { fail++; 
   await page.locator('select').first().selectOption('roll:80'); await btn('Print').click(); ok((await lastFrame()).includes('size: 80mm auto'), '80 mm roll');
   await page.locator('select').first().selectOption('custom'); await page.locator('label:has-text("Roll width") + input').fill('72'); await btn('Print').click();
   ok((await lastFrame()).includes('size: 72mm auto') && (await lastFrame()).includes('944.00'), 'custom 72 mm roll width');
-  await page.locator('label:has-text("Roll width") + input').fill('5'); ok(await page.locator('text=whole millimetres').count() === 1, 'invalid custom width is rejected with a message');
+  await page.locator('label:has-text("Roll width") + input').fill('5'); await page.locator('text=whole millimetres').first().waitFor({ timeout: 5000 }).catch(() => {}); ok(await page.locator('text=whole millimetres').count() === 1, 'invalid custom width is rejected with a message');
   await page.locator('label:has-text("Roll width") + input').fill('72');
   ok(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('if_paper_') && v === 'roll:72')), 'paper choice is remembered on this device');
   await page.locator('select').first().selectOption('a5'); await btn('Preview').click(); ok((await page.evaluate(async () => (await fetch(window.__u)).text())).includes('size: A5'), 'A5 sheet');
