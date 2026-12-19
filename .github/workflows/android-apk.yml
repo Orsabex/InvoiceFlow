@@ -32,7 +32,7 @@ jobs:
       - name: Add Capacitor and generate the Android project
         working-directory: web
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
           npx cap --version
           npx cap add android
           npx cap sync android
@@ -40,7 +40,6 @@ jobs:
         working-directory: web
         continue-on-error: true
         run: |
-          npm install --no-save @capacitor/assets
           npx capacitor-assets generate --android
       - name: Build the debug APK
         working-directory: web/android
