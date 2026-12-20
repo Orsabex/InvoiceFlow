@@ -78,10 +78,10 @@ const rpcs = {
   issue_document: a => { const d = db.documents.find(x => x.id === a.p_doc); if (d.status !== 'draft') throw new Error('Only draft documents can be issued');
     if ((db.organizations.find(o => o.id === d.org_id) || {}).status === 'suspended') throw new Error('Account suspended. You can still view, print and export your data. Contact support to reactivate.');
     if (db.limit !== undefined && db.documents.filter(x => x.status === 'issued').length >= db.limit) throw new Error('Plan limit reached: ' + db.limit + ' invoices per month. Upgrade your plan to keep issuing.');
-    d.doc_no = (d.doc_type === 'purchase_invoice' ? 'PI-' : 'INV-') + String(db.documents.filter(x => x.doc_no).length + 1).padStart(5, '0'); d.status = 'issued'; d.issue_date = '2026-11-25';
-    if (d.doc_type === 'purchase_invoice') for (const l of db.document_lines.filter(x => x.doc_id === d.id)) { if (!l.product_id) continue;
+    d.doc_no = (d.doc_type === 'purchase_invoice' ? 'PI-' : d.doc_type === 'sales_return' ? 'SR-' : 'INV-') + String(db.documents.filter(x => x.doc_no).length + 1).padStart(5, '0'); d.status = 'issued'; d.issue_date = '2026-11-25';
+    if (d.doc_type === 'purchase_invoice' || d.doc_type === 'sales_return') for (const l of db.document_lines.filter(x => x.doc_id === d.id)) { if (!l.product_id) continue;
       const ex = db.stock_levels.find(r => r.product_id === l.product_id && r.batch_id === (l.batch_id || null)); if (ex) ex.qty += Number(l.qty); else db.stock_levels.push({ org_id: d.org_id, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty: Number(l.qty), reserved: 0 });
-      db.stock_movements.push({ id: uid(), org_id: d.org_id, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty_delta: Number(l.qty), reason: 'purchase', created_at: new Date().toISOString() }); }
+      db.stock_movements.push({ id: uid(), org_id: d.org_id, warehouse_id: l.warehouse_id, product_id: l.product_id, batch_id: l.batch_id || null, qty_delta: Number(l.qty), reason: d.doc_type === 'sales_return' ? 'return_in' : 'purchase', created_at: new Date().toISOString() }); }
     return d.doc_no; },
   receive_stock: a => { const p = db.products.find(x => x.id === a.p_product); if (p.track_batches && !a.p_batch_no) throw new Error('Batch number is required for batch-tracked product');
     const wh = db.warehouses.find(w => w.org_id === a.p_org); let b = null;
@@ -90,6 +90,16 @@ const rpcs = {
     const ex = db.stock_levels.find(r => r.product_id === p.id && r.batch_id === (b ? b.id : null));
     if (ex) ex.qty += Number(a.p_qty); else db.stock_levels.push({ org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty: Number(a.p_qty), reserved: 0 });
     db.stock_movements.push({ id: uid(), org_id: a.p_org, warehouse_id: wh.id, product_id: p.id, batch_id: b ? b.id : null, qty_delta: Number(a.p_qty), reason: a.p_reason || 'opening', created_at: new Date().toISOString() }); return null; },
+  create_sales_return: a => { const o = db.documents.find(x => x.id === a.p_original && x.org_id === a.p_org); if (!o) throw new Error('Invoice not found in this organization');
+    if (!['sales_invoice', 'tax_invoice', 'export_invoice', 'pos_receipt'].includes(o.doc_type)) throw new Error('Only a sales invoice can be returned');
+    if (!Array.isArray(a.p_items) || a.p_items.length === 0) throw new Error('Choose at least one line to return');
+    const rid = uid(); const lines = []; let total = 0;
+    for (const it of a.p_items) { const q = Number(it.qty); if (!(q > 0)) throw new Error('Return quantity must be positive'); const l = db.document_lines.find(x => x.id === it.line_id && x.doc_id === o.id); if (!l) throw new Error('Line does not belong to this invoice');
+      const already = db.document_lines.filter(x => x.attrs && x.attrs.orig_line === l.id && db.documents.find(d => d.id === x.doc_id && d.related_doc_id === o.id && d.status !== 'cancelled')).reduce((s, x) => s + Number(x.qty), 0);
+      if (q > Number(l.qty) - already) throw new Error('Line ' + l.line_no + ': cannot return ' + q + ' (sold ' + Number(l.qty) + ', already returned ' + already + ')');
+      const t = Math.round(q * Number(l.unit_price) * (1 + Number(l.tax_rate || 0) / 100) * 100) / 100; total += t;
+      lines.push({ id: uid(), doc_id: rid, org_id: a.p_org, line_no: lines.length + 1, product_id: l.product_id, description: l.description, qty: q, unit_price: l.unit_price, tax_rate: l.tax_rate, line_total: t, warehouse_id: l.warehouse_id, batch_id: l.batch_id || null, attrs: { orig_line: l.id } }); }
+    db.documents.push({ id: rid, org_id: a.p_org, doc_type: 'sales_return', status: 'draft', party_id: o.party_id, related_doc_id: o.id, currency: o.currency || 'PKR', grand_total: total }); db.document_lines.push(...lines); return rid; },
   ensure_batch: a => { const p = db.products.find(x => x.id === a.p_product && x.org_id === a.p_org); if (!p) throw new Error('Product not found in this organization'); if (!p.track_batches) throw new Error('This product does not track batches');
     const bn = (a.p_batch_no || '').trim(); if (!bn) throw new Error('Batch number is required for batch-tracked product'); if (p.track_expiry && !a.p_expiry) throw new Error('Expiry date is required for this product');
     let b = db.batches.find(x => x.product_id === p.id && x.batch_no === bn); if (b) { if ((b.expiry_date || null) !== (a.p_expiry || null)) throw new Error('Batch ' + bn + ' already exists with a different expiry date'); return b.id; }

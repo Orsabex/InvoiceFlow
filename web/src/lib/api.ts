@@ -159,3 +159,8 @@ export async function ensureBatch(a: { orgId: string; productId: string; batchNo
   const { data, error } = await supabase.rpc('ensure_batch', { p_org: a.orgId, p_product: a.productId, p_batch_no: a.batchNo, p_expiry: a.expiry || null, p_cost: a.cost || '0', p_mrp: a.mrp || null });
   fail(error); return data as string;
 }
+/** Builds a draft sales return from the lines of an issued invoice (the server picks the batches). Issue it afterwards with issueDocument. */
+export async function createSalesReturn(a: { orgId: string; originalId: string; items: { lineId: string; qty: string }[] }): Promise<string> {
+  const { data, error } = await supabase.rpc('create_sales_return', { p_org: a.orgId, p_original: a.originalId, p_items: a.items.map(i => ({ line_id: i.lineId, qty: i.qty })) });
+  fail(error); return data as string;
+}
