@@ -7,6 +7,7 @@ import AgeingReport from './AgeingReport.tsx';
 import StockExpiryReport from './StockExpiryReport.tsx';
 import StatementReport from './StatementReport.tsx';
 import MovementsReport from './MovementsReport.tsx';
+import ProfitReport from './ProfitReport.tsx';
 import { toReportRows, buildReport, reportToCsv, renderReportHtml, REPORT_DOC_TYPES, GROUP_LABELS, type GroupBy, type RawDoc, type RawLine, type ReportLine } from '../lib/reports.ts';
 
 const minor = (n: unknown) => Math.round(Number(n) * 100);
@@ -92,18 +93,19 @@ function SalesReport({ orgId }: { orgId: string }) {
 }
 
 export default function Reports({ orgId }: { orgId: string }) {
-  const [kind, setKind] = useState<'sales' | 'ageing' | 'statement' | 'stock' | 'movements'>('sales');
+  const [kind, setKind] = useState<'sales' | 'ageing' | 'statement' | 'stock' | 'movements' | 'profit'>('sales');
   return (
     <div className="wrap"><h1>Reports</h1>
       <div className="line"><label>Report</label>
         <select value={kind} onChange={e => setKind(e.target.value as typeof kind)} style={{ width: '100%', minHeight: 44 }}>
-          <option value="sales">Sales</option><option value="ageing">Receivables ageing</option><option value="statement">Customer statement</option><option value="stock">Stock &amp; expiry</option><option value="movements">Stock movements</option>
+          <option value="sales">Sales</option><option value="ageing">Receivables ageing</option><option value="statement">Customer statement</option><option value="stock">Stock &amp; expiry</option><option value="movements">Stock movements</option><option value="profit">Profit by product</option>
         </select></div>
       {kind === 'sales' && <SalesReport orgId={orgId} />}
       {kind === 'ageing' && <AgeingReport orgId={orgId} />}
       {kind === 'statement' && <StatementReport orgId={orgId} />}
       {kind === 'stock' && <StockExpiryReport orgId={orgId} />}
       {kind === 'movements' && <MovementsReport orgId={orgId} />}
+      {kind === 'profit' && <ProfitReport orgId={orgId} />}
     </div>
   );
 }

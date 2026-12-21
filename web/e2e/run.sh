@@ -30,4 +30,4 @@ EOT
   --define:import.meta.env.VITE_SUPABASE_URL='"http://fake"' --define:import.meta.env.VITE_SUPABASE_ANON_KEY='"fake"' --define:import.meta.env.VITE_NEON_URL='"http://fake"' --log-level=error)
 node -e "const fs=require('fs');const d=process.env.E2E_DIR;fs.writeFileSync(d+'/index.html','<!doctype html><html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><style>'+fs.readFileSync(d+'/src/styles.css','utf8')+'</style></head><body><div id=\"root\"></div><script src=\"bundle.js\"></script></body></html>')"
 export PLAYWRIGHT_DIR=${PLAYWRIGHT_DIR:-$(node -p "require('path').dirname(require.resolve('playwright/package.json',{paths:$SEARCH}))")}
-for s in ${SUITES:-e2e offline quota admin upgrade reports reports2 customers stockadjust purchase return}; do node "$HERE/$s.cjs" || exit 1; done
+for s in ${SUITES:-e2e offline quota admin upgrade reports reports2 customers stockadjust purchase return insights}; do node "$HERE/$s.cjs" || exit 1; done

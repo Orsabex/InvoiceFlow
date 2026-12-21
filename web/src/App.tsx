@@ -14,6 +14,7 @@ import Settings from './components/Settings.tsx';
 import SyncBar from './components/SyncBar.tsx';
 import AdminPanel from './components/AdminPanel.tsx';
 import Reports from './components/Reports.tsx';
+import Dashboard from './components/Dashboard.tsx';
 import Customers from './components/Customers.tsx';
 
 export default function App() {
@@ -23,7 +24,7 @@ export default function App() {
   const [orgChecked, setOrgChecked] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   const [role, setRole] = useState<string | null>(null);
-  const [tab, setTab] = useState<'invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports'>('invoice');
+  const [tab, setTab] = useState<'invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'home' | 'settings' | 'admin' | 'reports'>('invoice');
   const [bizName, setBizName] = useState(''); const [err, setErr] = useState('');
 
   useEffect(() => {
@@ -63,7 +64,7 @@ export default function App() {
   return (
     <>
       <nav className="tabs" style={{ display: 'flex', gap: 6, padding: '8px 14px', overflowX: 'auto', borderBottom: '1px solid var(--line)', position: 'sticky', top: 'var(--safe-top)', background: 'var(--bg)', zIndex: 1 }}>
-        {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', 'purchase', ...(canReports ? ['reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'settings' | 'admin' | 'reports')[]).map(t => (
+        {([...['invoice', 'documents', 'payments', 'customers', 'products', 'stock', 'purchase', ...(canReports ? ['home', 'reports'] : []), 'settings'], ...(isAdmin ? ['admin'] : [])] as ('invoice' | 'documents' | 'payments' | 'customers' | 'products' | 'stock' | 'purchase' | 'home' | 'settings' | 'admin' | 'reports')[]).map(t => (
           <button key={t} className={tab === t ? 'primary' : ''} onClick={e => { setTab(t); e.currentTarget.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' }); }} style={{ textTransform: 'capitalize', whiteSpace: 'nowrap', flexShrink: 0 }}>{t}</button>
         ))}
         <button style={{ marginLeft: 'auto', whiteSpace: 'nowrap', flexShrink: 0 }} onClick={() => supabase.auth.signOut()}>Sign out</button>
@@ -73,6 +74,7 @@ export default function App() {
       {tab === 'documents' && <Documents orgId={orgId} />}
       {tab === 'payments' && <Payments orgId={orgId} />}
       {tab === 'customers' && <Customers orgId={orgId} role={role} />}
+      {tab === 'home' && canReports && <Dashboard orgId={orgId} />}
       {tab === 'reports' && canReports && <Reports orgId={orgId} />}
       {tab === 'admin' && <AdminPanel />}
       {tab === 'settings' && <Settings orgId={orgId} />}
