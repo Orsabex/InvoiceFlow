@@ -32,14 +32,84 @@ jobs:
       - name: Add Capacitor and generate the Android project
         working-directory: web
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           npx cap --version
           npx cap add android
           npx cap sync android
+      - name: Native printing (Android PrintManager plugin; web views have no window.print)
+        working-directory: web
+        run: |
+          MA=$(find android/app/src/main -name 'MainActivity.java' | head -n 1)
+          if [ -z "$MA" ]; then echo "MainActivity.java not found:"; find android/app/src/main -name 'MainActivity.*'; exit 1; fi
+          DIR=$(dirname "$MA")
+          cat > "$DIR/InvoicePrintPlugin.java" <<'JAVA'
+          package com.orsabex.invoiceflow;
+
+          import android.content.Context;
+          import android.print.PrintAttributes;
+          import android.print.PrintDocumentAdapter;
+          import android.print.PrintManager;
+          import android.webkit.WebView;
+          import android.webkit.WebViewClient;
+          import com.getcapacitor.Plugin;
+          import com.getcapacitor.PluginCall;
+          import com.getcapacitor.PluginMethod;
+          import com.getcapacitor.annotation.CapacitorPlugin;
+
+          @CapacitorPlugin(name = "InvoicePrint")
+          public class InvoicePrintPlugin extends Plugin {
+              private WebView keep;   // the print service needs the web view to stay alive until the job is handed over
+
+              @PluginMethod
+              public void printHtml(final PluginCall call) {
+                  final String html = call.getString("html");
+                  final String job = call.getString("jobName", "InvoiceFlow");
+                  final int widthMm = call.getInt("widthMm", 210);
+                  final int heightMm = call.getInt("heightMm", 297);
+                  if (html == null) { call.reject("html is required"); return; }
+                  getActivity().runOnUiThread(new Runnable() {
+                      @Override public void run() {
+                          final WebView wv = new WebView(getActivity());
+                          keep = wv;
+                          wv.setWebViewClient(new WebViewClient() {
+                              @Override public void onPageFinished(WebView view, String url) {
+                                  PrintManager pm = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+                                  PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(job);
+                                  PrintAttributes.MediaSize size = new PrintAttributes.MediaSize(
+                                      "iflow_" + widthMm + "x" + heightMm, widthMm + " x " + heightMm + " mm",
+                                      Math.round(widthMm / 25.4f * 1000f), Math.round(heightMm / 25.4f * 1000f));
+                                  PrintAttributes attrs = new PrintAttributes.Builder()
+                                      .setMediaSize(size).setMinMargins(PrintAttributes.Margins.NO_MARGINS).build();
+                                  pm.print(job, adapter, attrs);
+                                  call.resolve();
+                              }
+                          });
+                          wv.loadDataWithBaseURL(null, html, "text/HTML", "UTF-8", null);
+                      }
+                  });
+              }
+          }
+          JAVA
+          cat > "$MA" <<'JAVA'
+          package com.orsabex.invoiceflow;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(InvoicePrintPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
+          echo "native print plugin written into $DIR"
       - name: App icon and splash screen (skipped quietly if it fails)
         working-directory: web
         continue-on-error: true
         run: |
+          npm install --no-save @capacitor/assets
           npx capacitor-assets generate --android
       - name: Build the debug APK
         working-directory: web/android

@@ -89,14 +89,43 @@ export function renderDocumentHtml(org: RenderOrg, doc: RenderDoc, lines: Render
 }
 
 /** Browser-only helpers. Printing support varies by device; Preview is the universal fallback (save/share as PDF). */
+type CapGlobal = { isNativePlatform?: () => boolean; registerPlugin?: (name: string) => { printHtml: (o: { html: string; jobName: string; widthMm: number; heightMm: number }) => Promise<void> } };
+/** The Capacitor global, only when running inside the Android app. */
+const capacitor = (): CapGlobal | null => { const c = (globalThis as unknown as { Capacitor?: CapGlobal }).Capacitor; return c?.isNativePlatform?.() ? c : null; };
+
+/** Paper size in mm taken from the @page rule of our own print HTML (A4, A5, or "<n>mm auto" for rolls). */
+export function pageSizeMm(html: string): { w: number; h: number } {
+  const m = /@page\s*\{\s*size:\s*([^;]+);/.exec(html); const v = (m?.[1] ?? '').trim().toLowerCase();
+  if (v === 'a5') return { w: 148, h: 210 };
+  const r = /^(\d+(?:\.\d+)?)mm\s+auto$/.exec(v); if (r) return { w: Number(r[1]), h: 297 };
+  return { w: 210, h: 297 };
+}
+
 export function printHtml(html: string): void {
+  const cap = capacitor();
+  if (cap?.registerPlugin) {   // Android web views have no window.print(): hand the page to the native print service (see the InvoicePrint plugin in the APK workflow)
+    const { w, h } = pageSizeMm(html);
+    void cap.registerPlugin('InvoicePrint').printHtml({ html, jobName: 'InvoiceFlow', widthMm: Math.round(w), heightMm: Math.round(h) })
+      .catch(e => window.alert(`Printing failed: ${e instanceof Error ? e.message : String(e)}`));
+    return;
+  }
   const f = document.createElement('iframe');
   f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
   document.body.appendChild(f);
   f.onload = () => { f.contentWindow?.focus(); f.contentWindow?.print(); setTimeout(() => f.remove(), 60_000); };
   f.srcdoc = html;
 }
+/** In the Android app a new browser window is not available: show the page in a full-screen layer with Print and Close. */
+function showOverlay(html: string): void {
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;inset:0;z-index:100;background:#fff;display:flex;flex-direction:column;padding-top:var(--safe-top)';
+  const bar = document.createElement('div'); bar.style.cssText = 'display:flex;gap:8px;padding:8px 12px;border-bottom:1px solid #e2e8f0';
+  const mk = (label: string, fn: () => void) => { const b = document.createElement('button'); b.textContent = label; b.onclick = fn; return b; };
+  bar.append(mk('Print', () => printHtml(html)), mk('Close', () => box.remove()));
+  const f = document.createElement('iframe'); f.style.cssText = 'flex:1;border:0;width:100%'; f.srcdoc = html;
+  box.append(bar, f); document.body.appendChild(box);
+}
 export function previewHtml(html: string): void {
+  if (capacitor()) { showOverlay(html); return; }
   const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
   window.open(url, '_blank');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
