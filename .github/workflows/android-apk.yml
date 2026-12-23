@@ -111,6 +111,17 @@ jobs:
         run: |
           npm install --no-save @capacitor/assets
           npx capacitor-assets generate --android
+      - name: Check the Capacitor Android library is really there
+        working-directory: web
+        run: |
+          echo "--- node_modules/@capacitor:"; ls node_modules/@capacitor || true
+          if [ ! -f node_modules/@capacitor/android/capacitor/build.gradle ]; then
+            echo "capacitor-android is missing: installing again, all packages in one command"
+            npm install --no-save @capacitor/core @capacitor/cli @capacitor/android @capacitor/assets
+            npx cap sync android
+          fi
+          test -f node_modules/@capacitor/android/capacitor/build.gradle
+          echo "--- android/capacitor.settings.gradle:"; cat android/capacitor.settings.gradle
       - name: Build the debug APK
         working-directory: web/android
         run: ./gradlew assembleDebug --no-daemon
