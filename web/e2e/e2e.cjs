@@ -56,11 +56,12 @@ const ok = (c, m) => { if (c) { pass++; log.push('PASS ' + m); } else { fail++; 
   await btn('Preview').click(); const html = await page.evaluate(async () => (await fetch(window.__u)).text());
   ok(html.includes('INV-00001') && html.includes('944.00') && html.includes('Acme Traders') && html.includes('size: A4'), 'default A4 preview contains number, total, business name');
   const lastFrame = () => page.evaluate(() => [...document.querySelectorAll('iframe')].pop()?.srcdoc ?? '');
+  const waitFrame = txt => page.waitForFunction(t => ([...document.querySelectorAll('iframe')].pop()?.srcdoc ?? '').includes(t), txt, { timeout: 5000 }).catch(() => {});   // the print frame appears a moment after the click
   await page.locator('select').first().selectOption('roll:58'); await btn('Print').click();
-  ok((await lastFrame()).includes('size: 58mm auto'), 'paper picker: 58 mm roll prints at 58 mm');
-  await page.locator('select').first().selectOption('roll:80'); await btn('Print').click(); ok((await lastFrame()).includes('size: 80mm auto'), '80 mm roll');
+  await waitFrame('size: 58mm auto'); ok((await lastFrame()).includes('size: 58mm auto'), 'paper picker: 58 mm roll prints at 58 mm');
+  await page.locator('select').first().selectOption('roll:80'); await btn('Print').click(); await waitFrame('size: 80mm auto'); ok((await lastFrame()).includes('size: 80mm auto'), '80 mm roll');
   await page.locator('select').first().selectOption('custom'); await page.locator('label:has-text("Roll width") + input').fill('72'); await btn('Print').click();
-  ok((await lastFrame()).includes('size: 72mm auto') && (await lastFrame()).includes('944.00'), 'custom 72 mm roll width');
+  await waitFrame('size: 72mm auto'); ok((await lastFrame()).includes('size: 72mm auto') && (await lastFrame()).includes('944.00'), 'custom 72 mm roll width');
   await page.locator('label:has-text("Roll width") + input').fill('5'); await page.locator('text=whole millimetres').first().waitFor({ timeout: 5000 }).catch(() => {}); ok(await page.locator('text=whole millimetres').count() === 1, 'invalid custom width is rejected with a message');
   await page.locator('label:has-text("Roll width") + input').fill('72');
   ok(await page.evaluate(() => Object.entries(localStorage).some(([k, v]) => k.startsWith('if_paper_') && v === 'roll:72')), 'paper choice is remembered on this device');
