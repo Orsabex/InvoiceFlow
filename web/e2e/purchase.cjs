@@ -42,6 +42,11 @@ const norm = t => t.replace(/\s+/g, ' ');   // Intl uses a non-breaking space af
   await nav('stock'); await page.waitForSelector('text=batch P1'); ok(norm(await page.locator('div.line:has-text("batch P1")').first().innerText()).includes('25'), 'Stock tab shows batch P1 with 25');
   await nav('reports'); await kind('movements'); await page.locator('select:has(option:text("Linzy"))').selectOption({ label: 'Linzy' }); await F('From').fill('2000-01-01'); await F('To').fill('2099-12-31'); await btn('Show history').click(); await page.waitForSelector('tr:has-text("Closing quantity")');
   ok((await page.locator('tr:has-text("Purchase")').count()) === 2 && (await row('Closing quantity')).includes('25'), 'movements report lists two Purchase rows and closes at 25');
+  await nav('reports'); await kind('statement'); await page.locator('select:has(option[value="supplier"])').selectOption('supplier');
+  await page.locator('select:has(option:text("Acme Pharma"))').selectOption({ label: 'Acme Pharma' }); await F('From').fill('2000-01-01'); await F('To').fill('2099-12-31'); await btn('Show statement').click(); await page.waitForSelector('tr:has-text("Closing balance")');
+  const sc = await row('Closing balance'); ok(sc.includes('1,250.00'), 'Supplier statement: we owe Acme Pharma 1,250.00 (purchases 1,000 + 250): ' + sc);
+  ok((await page.locator('tbody tr').count()) === 4 && (await page.locator('text=Purchase invoice').count()) === 2, 'the statement lists the two purchase invoices');
+  ok((await page.locator('text=You owe the supplier this amount.').count()) === 1, 'the wording says you owe the supplier');
   ok(errs.length === 0, 'no console/page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
   console.log(log.join('\n')); console.log(`\n${pass} passed, ${fail} failed`); await b.close(); srv.close(); process.exit(fail ? 1 : 0);
 })().catch(async e => { console.log(log.join('\n')); console.log('\nCRASH:', e.message.split('\n').slice(0, 6).join('\n')); srv.close(); process.exit(2); });

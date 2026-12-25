@@ -98,7 +98,7 @@ export default function Reports({ orgId }: { orgId: string }) {
     <div className="wrap"><h1>Reports</h1>
       <div className="line"><label>Report</label>
         <select value={kind} onChange={e => setKind(e.target.value as typeof kind)} style={{ width: '100%', minHeight: 44 }}>
-          <option value="sales">Sales</option><option value="ageing">Receivables ageing</option><option value="statement">Customer statement</option><option value="stock">Stock &amp; expiry</option><option value="movements">Stock movements</option><option value="profit">Profit by product</option>
+          <option value="sales">Sales</option><option value="ageing">Receivables ageing</option><option value="statement">Statement (customer or supplier)</option><option value="stock">Stock &amp; expiry</option><option value="movements">Stock movements</option><option value="profit">Profit by product</option>
         </select></div>
       {kind === 'sales' && <SalesReport orgId={orgId} />}
       {kind === 'ageing' && <AgeingReport orgId={orgId} />}
